@@ -10,13 +10,14 @@ import {
     getNextSet,
 } from "@/app/utils/SetAssignment";
 import { useSearchParams } from "next/navigation";
-
+import config from "@/configs";
 const ACTIVE_ROUTE = "gamified-mst";
 
 function GamifiedMSTContent() {
     const searchParams = useSearchParams();
     const hasConsented = searchParams.get("consented") === "true";
     const isTestMode = searchParams.get("test") === "true";
+    const usingConsentForm = config.consent_form;
 
     const [loading, setLoading] = useState(true);
     const [urlParams, setUrlParams] = useState({ pid: "", sid: "", study: "" });
@@ -35,9 +36,9 @@ function GamifiedMSTContent() {
     useEffect(() => {
         const initializeStudy = async () => {
             if (typeof window === "undefined") return;
-            if (!hasConsented) {
-                setLoading(false);
-                return;
+            if (usingConsentForm && !hasConsented) {
+              setLoading(false);
+              return;
             }
 
             const pid = searchParams.get("PROLIFIC_PID") || "guest_user";
@@ -46,20 +47,22 @@ function GamifiedMSTContent() {
 
             setUrlParams({ pid, sid, study });
 
-            const savedDemos = window.sessionStorage.getItem(
+            if (usingConsentForm) {
+              const savedDemos = window.sessionStorage.getItem(
                 "mst_test_demographics",
-            );
-            if (savedDemos) {
+              );
+              if (savedDemos) {
                 const parsed = JSON.parse(savedDemos);
                 setDemographics({
-                    age: parsed.participantAge,
-                    gender: parsed.participantGender,
-                    ethnicity: parsed.participantEthnicity,
-                    race: parsed.participantRace,
-                    handedness: parsed.participantHandedness,
-                    education: parsed.participantEducation,
-                    colorblindness: parsed.participantColorblindness,
+                  age: parsed.participantAge,
+                  gender: parsed.participantGender,
+                  ethnicity: parsed.participantEthnicity,
+                  race: parsed.participantRace,
+                  handedness: parsed.participantHandedness,
+                  education: parsed.participantEducation,
+                  colorblindness: parsed.participantColorblindness,
                 });
+              }
             }
 
             // In test mode, skip DB fetch and use default set/week values
@@ -99,8 +102,8 @@ function GamifiedMSTContent() {
         initializeStudy();
     }, [hasConsented, isTestMode, searchParams]);
 
-    if (!hasConsented) {
-        return <TitlePage route={ACTIVE_ROUTE} />;
+    if (usingConsentForm && !hasConsented) {
+      return <TitlePage route={ACTIVE_ROUTE} />;
     }
 
     if (loading) {
@@ -112,21 +115,29 @@ function GamifiedMSTContent() {
     }
 
     return (
-        <TaskPage
-            taskType="Imbal2x3"
-            prolificPID={urlParams.pid}
-            studyID={urlParams.study}
-            sessionID={urlParams.sid}
-            participantAge={demographics.age}
-            participantGender={demographics.gender}
-            participantEthnicity={demographics.ethnicity}
-            participantRace={demographics.race}
-            participantHandedness={demographics.handedness}
-            participantEducation={demographics.education}
-            participantColorblindness={demographics.colorblindness}
-            gameSet={gameSet}
-            gameWeek={gameWeek}
-        />
+      <TaskPage
+        taskType="Imbal2x3"
+        prolificPID={urlParams.pid}
+        studyID={urlParams.study}
+        sessionID={urlParams.sid}
+        participantAge={usingConsentForm ? demographics.age : undefined}
+        participantGender={usingConsentForm ? demographics.gender : undefined}
+        participantEthnicity={
+          usingConsentForm ? demographics.ethnicity : undefined
+        }
+        participantRace={usingConsentForm ? demographics.race : undefined}
+        participantHandedness={
+          usingConsentForm ? demographics.handedness : undefined
+        }
+        participantEducation={
+          usingConsentForm ? demographics.education : undefined
+        }
+        participantColorblindness={
+          usingConsentForm ? demographics.colorblindness : undefined
+        }
+        gameSet={gameSet}
+        gameWeek={gameWeek}
+      />
     );
 }
 

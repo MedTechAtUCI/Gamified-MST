@@ -22,6 +22,7 @@ import {
     isSessionCompleted,
     areAllSetsCompleted,
 } from "@/app/utils/SetAssignment";
+import config from "@/configs";
 
 import "./TaskPage.css";
 
@@ -58,11 +59,15 @@ const TaskPage = ({
 }: TaskPageProps) => {
     // Age validation check - must be 18 or older
     useEffect(() => {
-        if (typeof participantAge !== "undefined" && participantAge < 18) {
-            const noConsentUrl =
-                process.env.NEXT_PUBLIC_PROLIFIC_NO_CONSENT ||
-                "https://app.prolific.com/submissions/complete";
-            window.location.href = noConsentUrl;
+        if (
+          usingConsentForm &&
+          typeof participantAge !== "undefined" &&
+          participantAge < 18
+        ) {
+          const noConsentUrl =
+            process.env.NEXT_PUBLIC_PROLIFIC_NO_CONSENT ||
+            "https://app.prolific.com/submissions/complete";
+          window.location.href = noConsentUrl;
         }
     }, [participantAge]);
 
@@ -106,6 +111,9 @@ const TaskPage = ({
     const [userStateLoading, setUserStateLoading] = useState<boolean>(true);
     const [screenSize, setScreenSize] = useState<string>("");
     const [deviceType, setDeviceType] = useState<string>("");
+
+    const usingConsentForm = config.consent_form;
+    const usingEndSurvey = config.end_survey;
 
     /* ---------------- Detect screen size and device type on mount ---------------- */
 
@@ -420,7 +428,8 @@ const TaskPage = ({
                     setCompletedTrials((prev) => {
                         const newLevel = prev + 1;
                         // Save this trial immediately with the new level
-                        saveTrialData(trialRecord, newLevel);
+                        if (usingConsentForm)
+                          saveTrialData(trialRecord, newLevel);
                         return newLevel;
                     });
                 },
@@ -432,7 +441,7 @@ const TaskPage = ({
                 choices: [],
                 on_load: async () => {
                     const data = jsPsych.data.get().json();
-                    await saveData(data);
+                    if (usingConsentForm) await saveData(data);
                     const msg = document.getElementById("saving-msg");
                     if (msg) msg.style.display = "none";
                     setShowCompletion(true);
@@ -632,6 +641,7 @@ const TaskPage = ({
     /* ---------------- Handle Finish ---------------- */
 
     const handleOnFinish = () => {
+        if (!usingEndSurvey) return;
         const params = new URLSearchParams({
             route: "gamified-mst",
             PROLIFIC_PID: prolificPID,
